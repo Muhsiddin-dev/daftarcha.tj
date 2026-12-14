@@ -136,3 +136,28 @@
   [data-slot="button"][class*="size-9"] { min-width: 2.75rem; }
   [data-slot="input"], [data-slot="textarea"] { min-height: 2.75rem; }
 }
+
+/* ───────── Рафтори барнома (мисли приложения) ───────── */
+html {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;     /* «кашидани» саҳифа аз боло/поён нест */
+}
+body { touch-action: manipulation; } /* бе таъхири 300ms ва бе zoom-и дукарата */
+button, a, [role="button"], nav, header {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea { -webkit-user-select: text; user-select: text; }
+[data-slot="button"] { transition: transform 0.12s ease, background-color 0.15s ease; }
+[data-slot="button"]:active { transform: scale(0.97); }
+
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.page-in { animation: page-in 0.22s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .page-in { animation: none; }
+  [data-slot="button"] { transition: none; }
+}

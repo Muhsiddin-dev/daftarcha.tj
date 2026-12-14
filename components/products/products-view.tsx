@@ -5,6 +5,7 @@ import useSWR from "swr";
 import { PackagePlus, Pencil, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -15,7 +16,6 @@ import { normalizeProductList } from "@/lib/products";
 import type { Product } from "@/lib/types";
 import { PageHeader } from "@/components/layout/page-header";
 import { EditProductDialog } from "./edit-product-dialog";
-import { ReceiveDialog } from "./receive-dialog";
 
 function Stock({ quantity }: { quantity: number }) {
   if (quantity <= 0) {
@@ -27,7 +27,6 @@ function Stock({ quantity }: { quantity: number }) {
 export function ProductsView() {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [receiving, setReceiving] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
 
   useEffect(() => {
@@ -47,7 +46,7 @@ export function ProductsView() {
       <PageHeader
         title="Склад"
         description={data ? `${items.length} навъи маҳсулот` : "Маҳсулот ва боқимонда"}
-        actions={<Button onClick={() => setReceiving(true)}><PackagePlus className="size-4" aria-hidden />Қабули маҳсулот</Button>}
+        actions={<LinkButton href="/products/receive"><PackagePlus className="size-4" aria-hidden />Қабули маҳсулот</LinkButton>}
       />
 
       <div className="relative sm:w-80">
@@ -78,7 +77,7 @@ export function ProductsView() {
           <p className="text-sm text-muted-foreground">
             {debounced ? "Ҷустуҷӯро иваз кунед." : "Аввалин маҳсулотро қабул кунед — скан кунед ва маълумотро пур кунед."}
           </p>
-          {!debounced && <Button onClick={() => setReceiving(true)}>Қабули маҳсулот</Button>}
+          {!debounced && <LinkButton href="/products/receive">Қабули маҳсулот</LinkButton>}
         </Card>
       ) : (
         <>
@@ -132,7 +131,6 @@ export function ProductsView() {
         </>
       )}
 
-      <ReceiveDialog open={receiving} onOpenChange={setReceiving} onSaved={() => mutate()} />
       {editing && <EditProductDialog product={editing} onClose={() => setEditing(null)} onSaved={() => mutate()} />}
     </div>
   );

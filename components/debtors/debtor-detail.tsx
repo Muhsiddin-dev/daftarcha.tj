@@ -1,12 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { ArrowLeft, CircleCheck, HandCoins, Loader2, MessageCircle, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppDialogContent as DialogContent } from "@/components/ui/app-dialog";
@@ -15,7 +15,6 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { ApiError, api } from "@/lib/api-client";
 import { normalizeDebtorDetail } from "@/lib/debtors";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import { AddDebtDialog } from "./add-debt-dialog";
 import { EditDebtorDialog } from "./edit-debtor-dialog";
 import { PaymentDialog } from "./payment-dialog";
 import { StatusBadge } from "./status-badge";
@@ -29,7 +28,6 @@ export function DebtorDetail() {
   const debtor = data ? normalizeDebtorDetail(data) : null;
 
   const [paying, setPaying] = useState(false);
-  const [addingDebt, setAddingDebt] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -48,9 +46,7 @@ export function DebtorDetail() {
   }
 
   const back = (
-    <Button asChild variant="ghost" size="sm" className="-ml-2">
-      <Link href="/debtors"><ArrowLeft className="size-4" aria-hidden />Қарздорон</Link>
-    </Button>
+    <LinkButton href="/debtors" variant="ghost" size="sm" className="-ml-2"><ArrowLeft className="size-4" aria-hidden />Қарздорон</LinkButton>
   );
 
   if (error) {
@@ -98,7 +94,7 @@ export function DebtorDetail() {
 
           <div className="flex w-full flex-wrap gap-2 sm:w-auto">
             {debtor.total_outstanding > 0 && <Button className="flex-1 sm:flex-none" onClick={() => setPaying(true)}>Пардохт сабт кардан</Button>}
-            <Button variant="outline" onClick={() => setAddingDebt(true)}><Plus className="size-4" aria-hidden />Қарз</Button>
+            <LinkButton href={`/debtors/${debtor.id}/debt`} variant="outline"><Plus className="size-4" aria-hidden />Қарз</LinkButton>
             <Button variant="outline" size="icon" aria-label="Таҳрир" onClick={() => setEditing(true)}><Pencil className="size-4" /></Button>
             <Button variant="outline" size="icon" aria-label="Нест кардан" onClick={() => setDeleting(true)}><Trash2 className="size-4 text-debt" /></Button>
           </div>
@@ -158,7 +154,6 @@ export function DebtorDetail() {
       </div>
 
       <PaymentDialog debtor={paying ? debtor : null} onClose={() => setPaying(false)} onSaved={() => mutate()} />
-      <AddDebtDialog debtorId={debtor.id} open={addingDebt} onOpenChange={setAddingDebt} onSaved={() => mutate()} />
       {/* key — то ки форма ҳангоми кушодан бо маълумоти нав пур шавад */}
       <EditDebtorDialog key={`${editing}`} debtor={debtor} open={editing} onOpenChange={setEditing} onSaved={() => mutate()} />
 

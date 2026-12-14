@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AppDialogContent as DialogContent } from "@/components/ui/app-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,10 +62,9 @@ export function CreateShopDialog({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
+    <>
+    <Button onClick={() => setOpen(true)}><Plus className="size-4" aria-hidden />Мағозаи нав</Button>
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setForm(empty); setError(null); } }}>
-      <DialogTrigger asChild>
-        <Button><Plus className="size-4" aria-hidden />Мағозаи нав</Button>
-      </DialogTrigger>
       <DialogContent>
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
@@ -115,6 +114,7 @@ export function CreateShopDialog({ onSaved }: { onSaved: () => void }) {
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

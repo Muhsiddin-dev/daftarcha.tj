@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Keyboard, Minus, Plus, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, Minus, Plus, ScanBarcode, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { CameraScanner } from "@/components/scanner/camera-scanner";
+import { ScannerOverlay, type ScanStatus } from "@/components/scanner/scanner-overlay";
 import { ApiError, api } from "@/lib/api-client";
 import { formatMoney } from "@/lib/format";
 import { normalizeProduct } from "@/lib/products";
@@ -25,18 +24,25 @@ let seq = 0;
 /** Сабади маҳаллӣ (мисли кассаи супермаркет). Нарх дар сервер аз склад дубора гирифта мешавад. */
 export function useBasket() {
   const [lines, setLines] = useState<BasketLine[]>([]);
+  const [lastKey, setLastKey] = useState<string | null>(null);
+  const linesRef = useRef(lines);
+  useEffect(() => {
+    linesRef.current = lines;
+  });
 
   const add = useCallback((line: Omit<BasketLine, "key" | "quantity">) => {
-    setLines((prev) => {
-      const i = line.barcode ? prev.findIndex((l) => l.barcode === line.barcode) : -1;
-      if (i >= 0) {
-        // Ҳамон маҳсулот дубора скан шуд → миқдор +1
-        return prev.map((l, idx) =>
-          idx === i ? { ...l, price: line.price, inStock: line.inStock, quantity: l.quantity + 1 } : l,
-        );
-      }
-      return [...prev, { ...line, key: String(++seq), quantity: 1 }];
-    });
+    const existing = line.barcode ? linesRef.current.find((l) => l.barcode === line.barcode) : undefined;
+    if (existing) {
+      // Ҳамон маҳсулот дубора скан шуд → миқдор +1
+      setLines((prev) =>
+        prev.map((l) => (l.key === existing.key ? { ...l, price: line.price, inStock: line.inStock, quantity: l.quantity + 1 } : l)),
+      );
+      setLastKey(existing.key);
+    } else {
+      const key = String(++seq);
+      setLines((prev) => [...prev, { ...line, key, quantity: 1 }]);
+      setLastKey(key);
+    }
   }, []);
 
   const setQuantity = useCallback(
@@ -55,124 +61,100 @@ export function useBasket() {
       : { item_name: l.name, unit_price: l.price, quantity: l.quantity },
   );
 
-  return { lines, add, setQuantity, remove, clear, total, items };
+  return { lines, lastKey, add, setQuantity, remove, clear, total, items };
 }
 export type Basket = ReturnType<typeof useBasket>;
 
-export function ScanPanel({ onProduct }: { onProduct: Basket["add"] }) {
-  const [code, setCode] = useState("");
+/** GET /products/lookup?barcode= → ба сабад илова мекунад. */
+function useScanLookup(add: Basket["add"]) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const [manual, setManual] = useState(false);
-  const [mName, setMName] = useState("");
-  const [mPrice, setMPrice] = useState("");
-  const [typing, setTyping] = useState(false);
-  const [camOpen, setCamOpen] = useState(true);
+  const [message, setMessage] = useState<ScanStatus | null>(null);
 
   const lookup = useCallback(
     async (raw: string) => {
       const barcode = raw.trim();
       if (!barcode) return;
       setBusy(true);
-      setMessage(null);
       try {
         // ⚠️ Майдонҳои ҷавоб (name, price, quantity) тахминианд — lib/products.ts
         const product = normalizeProduct(
           await api<Record<string, unknown>>(`products/lookup?barcode=${encodeURIComponent(barcode)}`),
         );
-        onProduct({ barcode: product.barcode || barcode, name: product.name, price: product.price, inStock: product.quantity });
-        setMessage({ tone: "ok", text: `«${product.name}» илова шуд.` });
+        add({ barcode: product.barcode || barcode, name: product.name, price: product.price, inStock: product.quantity });
+        setMessage({ tone: "ok", text: `${product.name} · ${formatMoney(product.price)}` });
       } catch (err) {
-        const text =
-          err instanceof ApiError && err.status === 404
-            ? `Маҳсулот бо коди «${barcode}» дар склад нест. Онро дар бахши «Склад» қабул кунед ё дастӣ илова кунед.`
-            : err instanceof Error ? err.message : "Скан муяссар нашуд.";
-        setMessage({ tone: "error", text });
+        setMessage({
+          tone: "error",
+          text:
+            err instanceof ApiError && err.status === 404
+              ? `Код «${barcode}» дар склад нест. Аввал дар «Склад» қабул кунед.`
+              : err instanceof Error ? err.message : "Скан муяссар нашуд.",
+        });
       } finally {
         setBusy(false);
-        setCode("");
       }
     },
-    [onProduct],
+    [add],
   );
 
-  function addManual() {
-    const price = Number(mPrice.replace(",", "."));
-    if (!mName.trim() || !Number.isFinite(price) || price <= 0) {
-      return setMessage({ tone: "error", text: "Ном ва нархи дурустро ворид кунед." });
-    }
-    onProduct({ name: mName.trim(), price });
-    setMName("");
-    setMPrice("");
-    setMessage(null);
-  }
+  return { lookup, busy, message };
+}
 
+function Stepper({ line, basket }: { line: BasketLine; basket: Basket }) {
+  const over = line.inStock !== undefined && line.quantity > line.inStock;
   return (
-    <div className="space-y-3">
-      {/* Камера бо кушодан худкор оғоз мешавад; натиҷа дар дохили видео нишон дода мешавад */}
-      <CameraScanner
-        onScan={(c) => void lookup(c)}
-        status={busy ? { tone: "info", text: "Ҷустуҷӯ…" } : message}
-        onOpenChange={setCamOpen}
-        onUnavailable={() => setTyping(true)}
+    <div className="flex items-center gap-1">
+      <Button type="button" size="icon" variant="outline" aria-label="Кам кардан" onClick={() => basket.setQuantity(line.key, line.quantity - 1)}>
+        <Minus className="size-4" />
+      </Button>
+      <Input
+        aria-label={`Миқдор: ${line.name}`}
+        inputMode="numeric"
+        value={line.quantity}
+        onChange={(e) => basket.setQuantity(line.key, Number(e.target.value))}
+        className={cn("h-9 w-14 text-center tabular-nums", over && "border-destructive")}
       />
+      <Button type="button" size="icon" variant="outline" aria-label="Зиёд кардан" onClick={() => basket.setQuantity(line.key, line.quantity + 1)}>
+        <Plus className="size-4" />
+      </Button>
+    </div>
+  );
+}
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setTyping((v) => !v)}>
-          <Keyboard className="size-4" aria-hidden />
-          {typing ? "Пинҳон кардани код" : "Код хонда намешавад? Дастӣ ворид кунед"}
-        </Button>
-        <Button type="button" variant="ghost" size="sm" onClick={() => setManual((v) => !v)}>
-          {manual ? "Пинҳон кардани сатри дастӣ" : "Сатри дастӣ (бе код)"}
-        </Button>
-      </div>
-
-      {typing && (
-        <div className="space-y-2">
-          <Label htmlFor="barcode">Код (barcode/QR)</Label>
-          <div className="flex gap-2">
-            <Input
-              id="barcode"
-              value={code}
-              disabled={busy}
-              autoComplete="off"
-              inputMode="text"
-              onChange={(e) => setCode(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter форма (POS)-ро ирсол накунад
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void lookup(code);
-                }
-              }}
-              className="h-11"
-            />
-            <Button type="button" className="h-11" disabled={busy || !code.trim()} onClick={() => void lookup(code)}>
-              Ёфтан
-            </Button>
+/** Варақаи поёнии сканер: охирин маҳсулот + ҷамъ + «Тайёр». */
+function ScanSheet({ basket, onDone }: { basket: Basket; onDone: () => void }) {
+  const last = basket.lines.find((l) => l.key === basket.lastKey);
+  return (
+    <div className="space-y-3 p-4">
+      {last ? (
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold">{last.name}</p>
+            <p className="text-sm text-muted-foreground tabular-nums">{formatMoney(last.price)}</p>
+            {last.inStock !== undefined && last.quantity > last.inStock && (
+              <p className="text-sm text-debt">Дар склад танҳо {last.inStock} дона</p>
+            )}
           </div>
+          <Stepper line={last} basket={basket} />
         </div>
+      ) : (
+        <p className="py-2 text-center text-sm text-muted-foreground">Маҳсулотро скан кунед — онҳо дар ин ҷо пайдо мешаванд.</p>
       )}
 
-      {manual && (
-        <div className="grid gap-2 rounded-xl border bg-muted/40 p-3 sm:grid-cols-[1fr_8rem_auto]">
-          <Input aria-label="Номи маҳсулот ё хидмат" placeholder="Ном" value={mName} onChange={(e) => setMName(e.target.value)} />
-          <Input aria-label="Нарх" placeholder="Нарх" inputMode="decimal" value={mPrice} onChange={(e) => setMPrice(e.target.value)} />
-          <Button type="button" onClick={addManual}>Илова</Button>
-        </div>
-      )}
-
-      {!camOpen && message && (
-        <p aria-live="polite" className={message.tone === "error" ? "text-sm text-destructive" : "text-sm text-income"}>
-          {message.text}
-        </p>
-      )}
+      <div className="flex items-center justify-between border-t pt-3">
+        <span className="text-sm text-muted-foreground">Дар сабад: <b className="text-foreground">{basket.lines.length}</b></span>
+        <span className="text-lg font-semibold tabular-nums">{formatMoney(basket.total)}</span>
+      </div>
+      <Button type="button" className="h-12 w-full text-base" onClick={onDone}>
+        <Check className="size-5" aria-hidden />
+        Тайёр{basket.lines.length > 0 && ` · ${formatMoney(basket.total)}`}
+      </Button>
     </div>
   );
 }
 
 export function BasketList({ basket }: { basket: Basket }) {
-  const { lines, setQuantity, remove, total } = basket;
+  const { lines, remove, total } = basket;
 
   if (lines.length === 0) {
     return (
@@ -191,28 +173,10 @@ export function BasketList({ basket }: { basket: Basket }) {
             <li key={l.key} className="flex flex-wrap items-center gap-3 p-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{l.name}</p>
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {formatMoney(l.price)} × {l.quantity}
-                </p>
+                <p className="text-sm text-muted-foreground tabular-nums">{formatMoney(l.price)} × {l.quantity}</p>
                 {over && <p className="text-sm text-debt">Дар склад танҳо {l.inStock} дона мавҷуд аст.</p>}
               </div>
-
-              <div className="flex items-center gap-1">
-                <Button type="button" size="icon" variant="outline" aria-label="Кам кардан" onClick={() => setQuantity(l.key, l.quantity - 1)}>
-                  <Minus className="size-4" />
-                </Button>
-                <Input
-                  aria-label={`Миқдор: ${l.name}`}
-                  inputMode="numeric"
-                  value={l.quantity}
-                  onChange={(e) => setQuantity(l.key, Number(e.target.value))}
-                  className={cn("h-9 w-14 text-center tabular-nums", over && "border-destructive")}
-                />
-                <Button type="button" size="icon" variant="outline" aria-label="Зиёд кардан" onClick={() => setQuantity(l.key, l.quantity + 1)}>
-                  <Plus className="size-4" />
-                </Button>
-              </div>
-
+              <Stepper line={l} basket={basket} />
               <p className="w-24 text-right font-semibold tabular-nums">{formatMoney(l.price * l.quantity)}</p>
               <Button type="button" size="icon" variant="ghost" aria-label={`Нест кардан: ${l.name}`} onClick={() => remove(l.key)}>
                 <Trash2 className="size-4" />
@@ -225,6 +189,66 @@ export function BasketList({ basket }: { basket: Basket }) {
         <span className="text-sm text-muted-foreground">Ҷамъ (тахминӣ)</span>
         <span className="text-lg font-semibold tabular-nums">{formatMoney(total)}</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Блоки скан + сабад. Сканери экрани пурра бо кушодани саҳифа ХУДКОР боз мешавад;
+ * «Тайёр» онро мебандад ва сабад намоён мешавад. Тугмаи калон — барои скани дубора.
+ */
+export function ScanBasket({ basket, autoOpen = true }: { basket: Basket; autoOpen?: boolean }) {
+  const [open, setOpen] = useState(autoOpen);
+  const { lookup, busy, message } = useScanLookup(basket.add);
+  const [manual, setManual] = useState(false);
+  const [mName, setMName] = useState("");
+  const [mPrice, setMPrice] = useState("");
+  const [manualError, setManualError] = useState<string | null>(null);
+
+  function addManual() {
+    const price = Number(mPrice.replace(",", "."));
+    if (!mName.trim() || !Number.isFinite(price) || price <= 0) return setManualError("Ном ва нархи дурустро ворид кунед.");
+    basket.add({ name: mName.trim(), price });
+    setMName("");
+    setMPrice("");
+    setManualError(null);
+  }
+
+  return (
+    <div className="space-y-4">
+      <Button type="button" size="lg" className="h-14 w-full text-base" onClick={() => setOpen(true)}>
+        <ScanBarcode className="size-5" aria-hidden />
+        Скани маҳсулот
+      </Button>
+
+      <BasketList basket={basket} />
+
+      <div>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setManual((v) => !v)}>
+          {manual ? "Пинҳон кардани сатри дастӣ" : "Сатри дастӣ (бе код)"}
+        </Button>
+        {manual && (
+          <div className="mt-2 space-y-2 rounded-xl border bg-muted/40 p-3">
+            <div className="grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
+              <Input aria-label="Номи маҳсулот ё хидмат" placeholder="Ном" value={mName} onChange={(e) => setMName(e.target.value)} />
+              <Input aria-label="Нарх" placeholder="Нарх" inputMode="decimal" value={mPrice} onChange={(e) => setMPrice(e.target.value)} />
+              <Button type="button" onClick={addManual}>Илова</Button>
+            </div>
+            {manualError && <p className="text-sm text-destructive">{manualError}</p>}
+          </div>
+        )}
+      </div>
+
+      {open && (
+        <ScannerOverlay
+          title="Скани маҳсулот"
+          onScan={(c) => void lookup(c)}
+          onClose={() => setOpen(false)}
+          status={busy ? { tone: "info", text: "Ҷустуҷӯ…" } : message}
+        >
+          <ScanSheet basket={basket} onDone={() => setOpen(false)} />
+        </ScannerOverlay>
+      )}
     </div>
   );
 }

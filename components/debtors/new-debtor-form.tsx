@@ -1,20 +1,21 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionBar } from "@/components/layout/action-bar";
+import { FlowHeader } from "@/components/layout/flow-header";
 import { api } from "@/lib/api-client";
 import { formatMoney } from "@/lib/format";
-import { BasketList, ScanPanel, useBasket } from "./basket";
+import { ScanBasket, useBasket } from "./basket";
 
-/** POS: скан → сабад → маълумоти одам → як POST /debtors (дар як транзаксия). */
+/** POS: скан (экрани пурра) → сабад → маълумоти одам → як POST /debtors (дар як транзаксия). */
 export function NewDebtorForm() {
   const router = useRouter();
   const basket = useBasket();
@@ -45,7 +46,7 @@ export function NewDebtorForm() {
         }),
       });
       toast.success("Қарздор сабт шуд.");
-      router.push(`/debtors/${created.id}`);
+      router.replace(`/debtors/${created.id}`);
     } catch (err) {
       // 404/409 бо рақами сатр: "Сатри 2: …" — ҳеҷ чиз сабт нашудааст
       setError(err instanceof Error ? err.message : "Сабт муяссар нашуд.");
@@ -54,35 +55,35 @@ export function NewDebtorForm() {
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <header>
-        <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-          <Link href="/debtors"><ArrowLeft className="size-4" aria-hidden />Қарздорон</Link>
-        </Button>
-        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Қарздори нав</h1>
-        <p className="mt-1 text-muted-foreground">Маҳсулотро бо камера скан кунед, баъд маълумоти қарздорро пур кунед.</p>
-      </header>
+  const label = `Сабт кардан${basket.lines.length > 0 ? ` · ${formatMoney(basket.total)}` : ""}`;
+  const errorBox = (
+    <div aria-live="polite">
+      {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+    </div>
+  );
 
-      <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1.4fr_1fr] lg:items-start">
+  return (
+    <form onSubmit={submit} className="space-y-4 pb-32 lg:pb-0">
+      <FlowHeader title="Қарздори нав" subtitle="Скан кунед, баъд маълумотро пур кунед" backHref="/debtors" />
+
+      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr] lg:items-start">
         <Card>
           <CardHeader><CardTitle>Маҳсулот</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <ScanPanel onProduct={basket.add} />
-            <BasketList basket={basket} />
-          </CardContent>
+          <CardContent><ScanBasket basket={basket} /></CardContent>
         </Card>
 
         <Card>
           <CardHeader><CardTitle>Маълумоти қарздор</CardTitle></CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="first_name">Ном</Label>
-              <Input id="first_name" value={form.first_name} onChange={set("first_name")} className="h-11" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="last_name">Насаб</Label>
-              <Input id="last_name" value={form.last_name} onChange={set("last_name")} className="h-11" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              <div className="space-y-2">
+                <Label htmlFor="first_name">Ном</Label>
+                <Input id="first_name" autoComplete="off" value={form.first_name} onChange={set("first_name")} className="h-11" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="last_name">Насаб</Label>
+                <Input id="last_name" autoComplete="off" value={form.last_name} onChange={set("last_name")} className="h-11" />
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="whatsapp_phone">WhatsApp (ихтиёрӣ)</Label>
@@ -93,20 +94,27 @@ export function NewDebtorForm() {
               <Textarea id="notes" rows={3} value={form.notes} onChange={set("notes")} />
             </div>
 
-            <div aria-live="polite">
-              {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+            <div className="hidden space-y-3 lg:block">
+              {errorBox}
+              <Button type="submit" disabled={saving} className="h-11 w-full text-base">
+                {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {label}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Маблағи ниҳоӣ дар лаҳзаи сабт аз нархи склад ҳисоб мешавад. Агар ягон сатр хато бошад, ҳеҷ чиз сабт намешавад.
+              </p>
             </div>
-
-            <Button type="submit" disabled={saving} className="h-11 w-full text-base">
-              {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
-              Сабт кардан{basket.lines.length > 0 && ` · ${formatMoney(basket.total)}`}
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Маблағи ниҳоӣ дар лаҳзаи сабт аз нархи склад ҳисоб мешавад. Агар ягон сатр хато бошад, ҳеҷ чиз сабт намешавад.
-            </p>
           </CardContent>
         </Card>
-      </form>
-    </div>
+      </div>
+
+      <ActionBar>
+        {errorBox}
+        <Button type="submit" disabled={saving} className="h-12 w-full text-base">
+          {saving && <Loader2 className="size-4 animate-spin" aria-hidden />}
+          {label}
+        </Button>
+      </ActionBar>
+    </form>
   );
 }

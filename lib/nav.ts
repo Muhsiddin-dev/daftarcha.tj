@@ -23,3 +23,8 @@ export const NAV_ITEMS: NavItem[] = [
 export function navFor(role?: Role) {
   return NAV_ITEMS.filter((i) => !i.roles || (role && i.roles.includes(role)));
 }
+
+/** Экранҳои пурраи амал (скан, қабул): навигатсияи поёнӣ ва сарлавҳаи умумӣ пинҳон мешаванд. */
+export function isFlowRoute(pathname: string) {
+  return /^\/debtors\/new$|^\/debtors\/[^/]+\/debt$|^\/products\/receive$/.test(pathname);
+}

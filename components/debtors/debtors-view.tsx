@@ -7,6 +7,7 @@ import useSWR from "swr";
 import useSWRInfinite from "swr/infinite";
 import { Loader2, Plus, Search, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -84,9 +85,7 @@ export function DebtorsView() {
             : "Рӯйхати қарздорон"
         }
         actions={
-          <Button asChild>
-            <Link href="/debtors/new"><Plus className="size-4" aria-hidden />Қарздори нав</Link>
-          </Button>
+          <LinkButton href="/debtors/new"><Plus className="size-4" aria-hidden />Қарздори нав</LinkButton>
         }
       />
 
@@ -138,7 +137,7 @@ export function DebtorsView() {
             {!debounced && filter === "all" ? "Аввалин қарздорро илова кунед." : "Ҷустуҷӯ ё филтрро иваз кунед."}
           </p>
           {!debounced && filter === "all" && (
-            <Button asChild><Link href="/debtors/new">Қарздори нав</Link></Button>
+            <LinkButton href="/debtors/new">Қарздори нав</LinkButton>
           )}
         </Card>
       ) : (

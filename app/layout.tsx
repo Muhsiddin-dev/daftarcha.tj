@@ -12,7 +12,11 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: { default: "Daftarcha", template: "%s · Daftarcha" },
-  description: "Назорати даромад, хароҷот ва қарзҳо барои мағозаҳо ва дорухонаҳо.",
+  description: "Назорати қарзҳо ва склад барои мағозаҳо ва дорухонаҳо.",
+  applicationName: "Daftarcha",
+  // iOS: «Ба экрани асосӣ» → барнома бе навори Safari; сарлавҳаи торик зери статус-бар
+  appleWebApp: { capable: true, title: "Daftarcha", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

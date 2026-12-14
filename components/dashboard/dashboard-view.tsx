@@ -4,6 +4,7 @@ import Link from "next/link";
 import useSWR from "swr";
 import { Calculator, HandCoins, Store, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/debtors/status-badge";
@@ -11,6 +12,7 @@ import { fetcher } from "@/lib/api-client";
 import { normalizeDebtorList, toNumber } from "@/lib/debtors";
 import { formatMoney, todayLabel } from "@/lib/format";
 import type { AdminStats, ShopStats, Stats } from "@/lib/types";
+import { InstallPrompt } from "@/components/layout/install-prompt";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "./stat-card";
 
@@ -19,14 +21,15 @@ export function DashboardView() {
 
   return (
     <div className="space-y-6">
+      <InstallPrompt />
       <PageHeader
         title="Саҳифаи асосӣ"
         description={todayLabel()}
         actions={
           data?.role === "SHOP_OWNER" ? (
-            <Button asChild><Link href="/debtors/new">Қарздори нав</Link></Button>
+            <LinkButton href="/debtors/new">Қарздори нав</LinkButton>
           ) : data?.role === "SUPER_ADMIN" ? (
-            <Button asChild><Link href="/shops">Идоракунии мағозаҳо</Link></Button>
+            <LinkButton href="/shops">Идоракунии мағозаҳо</LinkButton>
           ) : undefined
         }
       />
@@ -95,9 +98,7 @@ function TopDebtors() {
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle>Қарзи калонтарин</CardTitle>
-        <Button asChild variant="link" size="sm" className="px-0">
-          <Link href="/debtors">Ҳамаро дидан</Link>
-        </Button>
+        <LinkButton href="/debtors" variant="link" size="sm" className="px-0">Ҳамаро дидан</LinkButton>
       </CardHeader>
       <CardContent>
         {isLoading ? (
