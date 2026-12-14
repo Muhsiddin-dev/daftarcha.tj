@@ -252,3 +252,30 @@ export function ScanBasket({ basket, autoOpen = true }: { basket: Basket; autoOp
     </div>
   );
 }
+
+export function ScanPanel({ onProduct }: { onProduct: Basket["add"] }) {
+  const [open, setOpen] = useState(false);
+  const { lookup, busy, message } = useScanLookup(onProduct);
+
+  return (
+    <div className="space-y-3">
+      <Button type="button" variant="outline" className="w-full" onClick={() => setOpen(true)}>
+        <ScanBarcode className="size-4" aria-hidden />
+        Скани маҳсулот
+      </Button>
+
+      {open && (
+        <ScannerOverlay
+          title="Скани маҳсулот"
+          onScan={(c) => void lookup(c)}
+          onClose={() => setOpen(false)}
+          status={busy ? { tone: "info", text: "Ҷустуҷӯ…" } : message}
+        >
+          <div className="p-4 text-center text-sm text-muted-foreground">
+            Штрих-кодро ба камера наздик кунед.
+          </div>
+        </ScannerOverlay>
+      )}
+    </div>
+  );
+}

@@ -46,3 +46,9 @@ export function todayLabel() {
   const d = new Date();
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
+
+export function weekdayShort(dateInput: string | Date): string {
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) return String(dateInput);
+  return new Intl.DateTimeFormat("tg-TJ", { weekday: "short" }).format(date);
+}

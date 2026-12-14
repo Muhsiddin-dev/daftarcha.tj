@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import { Calculator, HandCoins, Store, Users, Wallet } from "lucide-react";
@@ -18,13 +19,18 @@ import { StatCard } from "./stat-card";
 
 export function DashboardView() {
   const { data, error, isLoading, mutate } = useSWR<Stats>("stats", fetcher, { refreshInterval: 60_000 });
+  const [today, setToday] = useState("");
 
-  return (
-    <div className="space-y-6">
-      <InstallPrompt />
-      <PageHeader
-        title="Саҳифаи асосӣ"
-        description={todayLabel()}
+useEffect(() => {
+  setToday(todayLabel());
+}, []);
+
+return (
+  <div className="space-y-6">
+    <InstallPrompt />
+    <PageHeader
+      title="Саҳифаи асосӣ"
+      description={today || undefined}
         actions={
           data?.role === "SHOP_OWNER" ? (
             <LinkButton href="/debtors/new">Қарздори нав</LinkButton>

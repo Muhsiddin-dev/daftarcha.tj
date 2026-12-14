@@ -46,6 +46,12 @@ export interface Debtor {
   payment_status: PaymentStatus;
 }
 
+export interface CashflowPoint {
+  date: string;
+  income: number;
+  expense: number;
+}
+
 export interface DebtLine {
   id: number;
   product_id: number | null; // null — сабти дастӣ ё маҳсулот нест шудааст
